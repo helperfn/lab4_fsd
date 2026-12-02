@@ -3,7 +3,7 @@
 // P5: cache name deptpulse-244-v1 (bump to -v2 when files change)
 // =============================================
 
-const CACHE_NAME = "deptpulse-244-v1";
+const CACHE_NAME = "deptpulse-244-v2";
 
 // every file the page needs, including worker.js, analysis.js and the icons
 const APP_FILES = [
