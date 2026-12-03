@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0f766e">
+<title>DeptPulse Field Companion</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+    <div>
+        <h1>DeptPulse Field Companion</h1>
+        <p>Campus Wi-Fi survey: find the weak spots</p>
+    </div>
+    <div class="header-right">
+        <span id="netBadge" class="badge">Online</span>
+        <span id="tabInfo" class="tab-info"></span>
+    </div>
+</header>
+
+<main>
+
+    <!-- alert from the worker result (dead zone) -->
+    <div id="alertBox" class="alert hidden"></div>
+
+    <div class="layout">
+
+        <!-- ===== 1. NEW ENTRY (Geolocation + Session Storage draft) ===== -->
+        <section class="card" id="entryCard">
+            <h2 id="formTitle">New reading</h2>
+
+            <form id="entryForm" novalidate>
+                <label for="speedInput">Download speed (Mbps)</label>
+                <div class="row">
+                    <input type="number" id="speedInput" min="0" max="1000" step="0.1" placeholder="e.g. 12.5">
+                    <button type="button" id="estimateBtn" class="secondary small">Use browser estimate</button>
+                </div>
+
+                <label for="blockInput">Campus block</label>
+                <select id="blockInput">
+                    <option value="">-- choose --</option>
+                    <option>Main Block</option>
+                    <option>Block 2</option>
+                    <option>Block 3</option>
+                    <option>Library</option>
+                    <option>Canteen</option>
+                    <option>Hostel</option>
+                </select>
+
+                <label for="remarksInput">Remarks</label>
+                <textarea id="remarksInput" rows="2" placeholder="e.g. signal drops near the stairs"></textarea>
+
+                <div class="location-box">
+                    <div class="row">
+                        <button type="button" id="locateBtn" class="secondary">Get my location</button>
+                        <button type="button" id="trackBtn" class="secondary small">Start tracking</button>
+                    </div>
+                    <p id="locationText">Location not captured yet.</p>
+
+                    <!-- shown when location fails -->
+                    <div id="manualBox" class="hidden">
+                        <p class="note">Enter coordinates by hand, or leave them empty to save as "location pending".</p>
+                        <div class="row">
+                            <input type="number" id="manualLat" step="0.000001" placeholder="Latitude">
+                            <input type="number" id="manualLng" step="0.000001" placeholder="Longitude">
+                        </div>
+                    </div>
+                </div>
+
+                <p id="formError" class="error"></p>
+                <div class="row">
+                    <button type="submit" id="saveBtn">Save reading</button>
+                    <button type="button" id="cancelEditBtn" class="secondary hidden">Cancel edit</button>
+                </div>
+                <p id="draftNote" class="note">Draft is autosaved every 2 seconds (this tab only).</p>
+            </form>
+        </section>
+
+        <!-- ===== 2. CHART (Canvas) ===== -->
+        <section class="card" id="chartCard">
+            <h2>Average speed by block</h2>
+            <div class="canvas-wrap">
+                <canvas id="chart"></canvas>
+                <div id="tooltip" class="tooltip hidden"></div>
+            </div>
+            <div class="row">
+                <button type="button" id="exportBtn" class="secondary small">Export PNG</button>
+                <span class="note">Hover a bar for details, click it to list its readings.</span>
+            </div>
+            <div id="barDetails"></div>
+        </section>
+
+        <!-- ===== 3. ANALYSIS (Web Worker) ===== -->
+        <section class="card" id="analysisCard">
+            <h2>Analysis (rolling stats, W = <span id="windowLabel">7</span>)</h2>
+            <div class="row">
+                <button type="button" id="analyseBtn">Run analysis</button>
+                <label class="check"><input type="checkbox" id="mainThreadToggle"> Run on main thread</label>
+                <button type="button" id="cancelBtn" class="danger small" disabled>Cancel</button>
+            </div>
+            <progress id="progressBar" value="0" max="100"></progress>
+            <p id="progressText">Not run yet.</p>
+            <table class="timing">
+                <tr><th>Run</th><th>Records</th><th>Time</th></tr>
+                <tr><td>Web Worker</td><td id="workerCount">-</td><td id="workerTime">-</td></tr>
+                <tr><td>Main thread</td><td id="mainCount">-</td><td id="mainTime">-</td></tr>
+            </table>
+            <div class="row">
+                <button type="button" id="clickTestBtn" class="secondary small">Click me during a run</button>
+                <span>Clicks: <b id="clickCount">0</b></span>
+            </div>
+            <div id="analysisSummary"></div>
+        </section>
+
+        <!-- ===== 4. SAVED READINGS (IndexedDB) ===== -->
+        <section class="card" id="listCard">
+            <h2>Saved readings</h2>
+
+            <div class="row">
+                <button type="button" id="generateBtn" class="secondary">Generate 9,400 test readings</button>
+                <button type="button" id="clearAllBtn" class="danger small">Delete all</button>
+            </div>
+            <p id="generateText" class="note"></p>
+
+            <div class="filters">
+                <label for="filterBlock">Block</label>
+                <select id="filterBlock">
+                    <option value="all">All blocks</option>
+                    <option>Main Block</option>
+                    <option>Block 2</option>
+                    <option>Block 3</option>
+                    <option>Library</option>
+                    <option>Canteen</option>
+                    <option>Hostel</option>
+                </select>
+
+                <label for="filterFrom">From</label>
+                <input type="date" id="filterFrom">
+                <label for="filterTo">To</label>
+                <input type="date" id="filterTo">
+                <button type="button" id="filterBtn" class="small">Apply</button>
+            </div>
+
+            <p id="listSummary"></p>
+            <div id="entryList"></div>
+            <p class="note" id="storageText"></p>
+        </section>
+
+        <!-- ===== 5. SETTINGS (Local Storage) ===== -->
+        <section class="card" id="settingsCard">
+            <h2>Settings</h2>
+            <form id="settingsForm" novalidate>
+                <label for="setName">Surveyor name</label>
+                <input type="text" id="setName" placeholder="e.g. Omraan">
+
+                <label for="setThreshold">Weak signal below (Mbps)</label>
+                <input type="number" id="setThreshold" min="1" max="200" step="0.5">
+
+                <label for="setWindow">Rolling window W (readings)</label>
+                <input type="number" id="setWindow" min="2" max="50" step="1">
+
+                <label for="setMetric">Bar height shows</label>
+                <select id="setMetric">
+                    <option value="avg">Average speed</option>
+                    <option value="count">Number of readings</option>
+                </select>
+
+                <label for="setPalette">Colours</label>
+                <select id="setPalette">
+                    <option value="campus">Campus (teal / red)</option>
+                    <option value="contrast">High contrast (black / orange)</option>
+                </select>
+
+                <label for="setBlock">Default block</label>
+                <select id="setBlock">
+                    <option value="">None</option>
+                    <option>Main Block</option>
+                    <option>Block 2</option>
+                    <option>Block 3</option>
+                    <option>Library</option>
+                    <option>Canteen</option>
+                    <option>Hostel</option>
+                </select>
+
+                <p id="settingsMsg" class="success"></p>
+                <div class="row">
+                    <button type="submit">Save settings</button>
+                    <button type="button" id="resetSettingsBtn" class="secondary">Reset settings</button>
+                </div>
+            </form>
+        </section>
+
+    </div>
+</main>
+
+<footer>DeptPulse Field Companion · R = 244 · works offline after the first visit</footer>
+
+<script src="analysis.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "DeptPulse Field Companion",
+  "short_name": "DeptPulse",
+  "description": "Campus Wi-Fi survey that works offline",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#0f766e",
+  "background_color": "#eef4f4",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
